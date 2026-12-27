@@ -569,7 +569,7 @@ void Renderer::drawTerrain(GLuint prog, const M4 &vp, const Frustum &fr, V3 cent
 void Renderer::gather(const Settings &s, const FrameParams &f, const Frustum &fr) {
     for (auto &t : lists) for (auto &l : t) l.clear();
     blobs.clear();
-    const float near0 = clampf(s.viewDist * .11f, 13.f, 30.f), near1 = clampf(s.viewDist * .28f, 32.f, 70.f);
+    const float near0 = clampf(s.viewDist * .08f, 10.f, 26.f), near1 = clampf(s.viewDist * .22f, 26.f, 60.f);
     const float maxBush = clampf(s.viewDist * .3f, 28.f, 70.f);
     int reach = int(s.viewDist / CHUNK) + 1;
     int ccx = int((f.cam.x + WORLD_HALF) / CHUNK), ccz = int((f.cam.z + WORLD_HALF) / CHUNK);

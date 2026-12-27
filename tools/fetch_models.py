@@ -19,7 +19,9 @@ from fetch_assets import SIZE, mips, astc_blocks, etc2_blocks, write_fjt
 # slot -> (Poly Haven asset, height in metres in the game)
 TREES = [("jacaranda_tree", 10.5), ("fir_sapling_medium", 11.0), ("fir_sapling", 4.2)]
 # (total triangle budget, foliage share, largest allowed leaf card enlargement)
-LODS = [(14000, 0.7, 3.0), (2600, 0.7, 6.0)]
+LODS = [(9000, 0.7, 2.0), (1800, 0.7, 3.5)]
+# Foliage lying below this fraction of the tree height is ground litter in the scan, not crown.
+LITTER_HEIGHT = 0.08
 
 
 def download(url, local, md5=None):
@@ -184,6 +186,21 @@ def thin_cards(cards, quads_wanted, cap, rnd):
     return pos, uv, tri
 
 
+def green_blossoms(color):
+    """Turn purple/pink blossoms (jacaranda) into leaf green, keeping the photo's detail."""
+    hsv = np.array(color.convert("HSV")).astype(np.float32)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    purple = (h >= 175) & (h <= 250) & (s > 25)  # PIL hue: 0..255 is one full turn
+    h[purple], s[purple], v[purple] = 62, np.clip(s[purple], 90, 170), v[purple] * 0.7
+    return Image.fromarray(hsv.astype(np.uint8), "HSV").convert("RGB")
+
+
+def drop_long_triangles(pos, tri, limit):
+    """The rough simplifier can bridge separate twigs with large shards; remove those."""
+    edges = np.stack([np.linalg.norm(pos[tri[:, i]] - pos[tri[:, (i + 1) % 3]], axis=1) for i in range(3)])
+    return tri[edges.max(0) <= limit]
+
+
 def build_tree(slot, asset, height, local, out):
     print(f"tree{slot}: {asset}")
     files = json.loads(download(f"{asset}/files.json" if local else f"https://api.polyhaven.com/files/{asset}", local))
@@ -233,7 +250,10 @@ def build_tree(slot, asset, height, local, out):
     leaf_total = sum(len(p["tri"]) for p in parts if p["foliage"])
     for p in parts:
         if p["foliage"]:
-            p["cards"] = leaf_cards(p["pos"], p["uv"], p["tri"])
+            quads, cuv, area = leaf_cards(p["pos"], p["uv"], p["tri"])
+            crown_only = quads[:, :, 1].mean(1) > LITTER_HEIGHT * height
+            print(f"  part '{p['prefix']}': {int((~crown_only).sum())} ground litter cards removed")
+            p["cards"] = quads[crown_only], cuv[crown_only], area[crown_only]
 
     rnd = np.random.default_rng(slot + 1)
     table, blobs = [], []
@@ -249,6 +269,9 @@ def build_tree(slot, asset, height, local, out):
             else:
                 wanted = max(100, int(budget * (1 - share) * len(p["tri"]) / bark_total))
                 pos, uv, nrm, tri = simplify_bark(p["pos"], p["uv"], p["tri"], wanted)
+                # Only where the trunk is its own part, so a trunk is never cut away.
+                if p["prefix"] != "trunk" and any(q["prefix"] == "trunk" for q in parts):
+                    tri = drop_long_triangles(pos, tri, 0.09 * height)
             wind = np.clip(pos[:, 1] / height, 0, 1) ** 2 * 0.3 + (0.1 if p["foliage"] else 0)
             mat = np.full(len(pos), 1.0 if p["foliage"] else 0.0)
             vertices = np.column_stack([pos, nrm, uv, wind, mat]).astype(np.float32)
@@ -279,6 +302,7 @@ def build_tree(slot, asset, height, local, out):
 
         color = image("diff", "RGB")
         if p["foliage"]:
+            color = green_blossoms(color)
             if p["alpha"] in files:
                 e = files[p["alpha"]]["2k"]["png"]
                 alpha = image("alpha", "L", data=download(e["url"], local, e.get("md5")))
