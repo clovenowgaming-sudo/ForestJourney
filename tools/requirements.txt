@@ -1,0 +1,6 @@
+pillow==13.0.0
+etcpak==0.9.15
+astc-encoder-py==0.1.12
+numpy==2.5.3
+scipy==1.18.1
+meshoptimizer==0.2.30a0
