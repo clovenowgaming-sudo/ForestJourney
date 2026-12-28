@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         stats.visibility = if (showStats) View.VISIBLE else View.GONE
         if (showStats) {
             val v = st[S.GLES].toInt()
-            var text = "FPS ${st[S.FPS].toInt()}  •  Tekstur ${st[S.TEX].toInt()} px  •  GLES ${v / 10}.${v % 10}  •  GPU ~${st[S.MEM].toInt()} MB  •  RAM ${appMemoryMb()} MB\n" +
+            var text = "v1.2  •  FPS ${st[S.FPS].toInt()}  •  Tekstur ${st[S.TEX].toInt()} px  •  GLES ${v / 10}.${v % 10}  •  GPU ~${st[S.MEM].toInt()} MB  •  RAM ${appMemoryMb()} MB\n" +
                 "Jam %02d:%02d  •  Spot %d/5".format(hour.toInt(), (hour % 1 * 60).toInt(), Integer.bitCount(st[S.FOUND].toInt()))
             if (st[S.LOAD] < 1f) text += "  •  Memuat tekstur ${(st[S.LOAD] * 100).toInt()}%"
             stats.text = text

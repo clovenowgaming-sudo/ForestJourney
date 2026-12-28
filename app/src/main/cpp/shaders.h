@@ -19,6 +19,11 @@ layout(std140) uniform Frame {
     vec4 uHorizon;
     vec4 uSH[9];
 };
+// No surface in this forest is purple: turn purple/magenta albedo into leaf green.
+vec3 noPurple(vec3 c) {
+    float k = smoothstep(1.02, 1.2, min(c.r, c.b) / max(c.g, .002));
+    return mix(c, dot(c, vec3(.3, .6, .1)) * vec3(.55, .8, .3), k);
+}
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -135,6 +140,7 @@ void main() {
     m = mix(m, rm, rockW);
     a *= .8 + .4 * fbm3(vPos.xz * .045 + 7.);
     a *= 1. - s.b * .3;
+    a = noPurple(a);
     vec2 xy = m.rg * 2. - 1.;
     n = normalize(n + vec3(xy.x, 0., -xy.y) * .8);
     float rough = mix(m.b, .25, s.b * .5);
@@ -207,6 +213,7 @@ void surface(out vec3 albedo, out vec3 n, out float rough, out float ao, out flo
         if (isRock) albedo = mix(albedo, texture(uGrassA, vPos.xz * .8).rgb, smoothstep(.65, .95, n.y) * smoothstep(.4, .7, fbm3(vPos.xz * 1.7)));
         albedo *= .8 + .4 * vTint;
     }
+    albedo = noPurple(albedo);
 }
 )";
 
